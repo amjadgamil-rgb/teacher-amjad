@@ -1,0 +1,250 @@
+
+        // Section Title
+        Text(
+            text = "📂 بطاقات التقارير التفصيلية المتاحة:",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+
+        // 1. تقرير طالب
+        ReportCenterLauncherCard(
+            title = "👤 تقرير طالب تفصيلي",
+            subtitle = "أداء الطالب الفردي، الاختبارات، الواجبات، التسميع، وسجل المواظبة",
+            badgeText = "${stats.totalStudents} طالب",
+            icon = Icons.Default.Person,
+            iconColor = NeonCyan,
+            gradientColors = listOf(Color(0xFF0072FF), Color(0xFF00C6FF)),
+            onClickView = { onOpenTab(1) },
+            onClickPdf = {
+                val firstStudent = stats.allStudentPerformances.firstOrNull()
+                if (firstStudent != null) {
+                    ReportExportUtils.exportStudentPdf(
+                        context = context,
+                        student = firstStudent.student,
+                        className = firstStudent.className,
+                        performance = firstStudent,
+                        period = period,
+                        teacherNotes = ""
+                    )
+                } else {
+                    Toast.makeText(context, "لا يوجد طلاب متاحين", Toast.LENGTH_SHORT).show()
+                }
+            },
+            onClickShare = {
+                val firstStudent = stats.allStudentPerformances.firstOrNull()
+                if (firstStudent != null) {
+                    ReportExportUtils.shareStudentReport(
+                        context = context,
+                        student = firstStudent.student,
+                        className = firstStudent.className,
+                        performance = firstStudent,
+                        period = period,
+                        teacherNotes = ""
+                    )
+                } else {
+                    Toast.makeText(context, "لا يوجد طلاب متاحين", Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+
+        // 2. تقرير فصل
+        ReportCenterLauncherCard(
+            title = "🏫 تقرير الفصل الدراسي",
+            subtitle = "إحصائيات كاملة للفصل، أوائل الطلاب، والطلاب المحتاجين للمتابعة",
+            badgeText = "${stats.totalClasses} فصول",
+            icon = Icons.Default.Class,
+            iconColor = NeonBlue,
+            gradientColors = listOf(Color(0xFF4A00E0), Color(0xFF8E2DE2)),
+            onClickView = { onOpenTab(2) },
+            onClickPdf = {
+                ReportExportUtils.exportClassPdf(
+                    context = context,
+                    className = className ?: "جميع الفصول",
+                    grade = "",
+                    academicYear = "1445-1446",
+                    totalStudents = stats.totalStudents,
+                    overallAvg = stats.overallAverage,
+                    attRate = stats.attendanceRate,
+                    examAvg = stats.examAvgScore,
+                    assignAvg = stats.assignmentAvgScore,
+                    recitationAvg = stats.quranRecitationAvgScore,
+                    totalAyahs = stats.totalMemorizedAyahs,
+                    studentPerformances = stats.allStudentPerformances,
+                    needsSupport = stats.needsSupport
+                )
+            },
+            onClickShare = {
+                ReportExportUtils.shareClassReport(
+                    context = context,
+                    className = className ?: "جميع الفصول",
+                    grade = "",
+                    academicYear = "1445-1446",
+                    totalStudents = stats.totalStudents,
+                    overallAvg = stats.overallAverage,
+                    attRate = stats.attendanceRate,
+                    examAvg = stats.examAvgScore,
+                    assignAvg = stats.assignmentAvgScore,
+                    recitationAvg = stats.quranRecitationAvgScore,
+                    totalAyahs = stats.totalMemorizedAyahs,
+                    needsSupportNames = stats.needsSupport.map { it.first.student.name }
+                )
+            }
+        )
+
+        // 3. تقرير الحضور والمواظبة
+        ReportCenterLauncherCard(
+            title = "📋 تقرير الحضور والمواظبة",
+            subtitle = "سجل الحضور والغياب، التأخر الصباحي، ونسب المواظبة للطلاب",
+            badgeText = "${stats.attendanceRate.toInt()}% مواظبة",
+            icon = Icons.Default.FactCheck,
+            iconColor = SuccessGreen,
+            gradientColors = listOf(Color(0xFF11998E), Color(0xFF38EF7D)),
+            onClickView = { onOpenTab(3) },
+            onClickPdf = {
+                ReportExportUtils.exportAttendancePdf(
+                    context = context,
+                    period = period,
+                    className = className,
+                    totalDays = stats.totalAttendanceDays,
+                    attendanceRate = stats.attendanceRate,
+                    presentCount = stats.presentCount,
+                    absentCount = stats.absentCount,
+                    lateCount = stats.lateCount,
+                    excusedCount = stats.excusedCount,
+                    studentPerformances = stats.allStudentPerformances
+                )
+            },
+            onClickShare = {
+                ReportExportUtils.shareAttendanceReport(
+                    context = context,
+                    period = period,
+                    className = className,
+                    totalDays = stats.totalAttendanceDays,
+                    attendanceRate = stats.attendanceRate,
+                    presentCount = stats.presentCount,
+                    absentCount = stats.absentCount,
+                    lateCount = stats.lateCount,
+                    excusedCount = stats.excusedCount,
+                    studentPerformances = stats.allStudentPerformances
+                )
+            }
+        )
+
+        // 4. تقرير الواجبات
+        ReportCenterLauncherCard(
+            title = "📝 تقرير الواجبات المدرسية",
+            subtitle = "نسب الإنجاز، التسليمات المتأخرة، والواجبات غير المسلمة",
+            badgeText = "${stats.assignmentCompletionRate.toInt()}% إنجاز",
+            icon = Icons.Default.Assignment,
+            iconColor = NeonPurple,
+            gradientColors = listOf(Color(0xFF7F00FF), Color(0xFFE100FF)),
+            onClickView = { onOpenTab(4) },
+            onClickPdf = {
+                ReportExportUtils.exportAssignmentsPdf(
+                    context = context,
+                    period = period,
+                    className = className,
+                    totalAssignments = stats.assignmentCount,
+                    totalSubmissions = stats.assignmentTotalSubmissions,
+                    submittedCount = stats.assignmentSubmittedCount,
+                    notSubmittedCount = stats.assignmentNotSubmittedCount,
+                    lateCount = stats.assignmentLateCount,
+                    avgScore = stats.assignmentAvgScore,
+                    completionRate = stats.assignmentCompletionRate
+                )
+            },
+            onClickShare = {
+                ReportExportUtils.shareAssignmentsReport(
+                    context = context,
+                    period = period,
+                    className = className,
+                    totalAssignments = stats.assignmentCount,
+                    totalSubmissions = stats.assignmentTotalSubmissions,
+                    submittedCount = stats.assignmentSubmittedCount,
+                    notSubmittedCount = stats.assignmentNotSubmittedCount,
+                    lateCount = stats.assignmentLateCount,
+                    avgScore = stats.assignmentAvgScore,
+                    completionRate = stats.assignmentCompletionRate
+                )
+            }
+        )
+
+        // 5. تقرير الاختبارات
+        ReportCenterLauncherCard(
+            title = "🎯 تقرير الاختبارات والتقييمات",
+            subtitle = "متوسط الدرجات، نسب النجاح، أعلى وأدنى الدرجات المرصودة",
+            badgeText = "${stats.examPassRate.toInt()}% نجاح",
+            icon = Icons.Default.Quiz,
+            iconColor = Color(0xFFFF9800),
+            gradientColors = listOf(Color(0xFFFF512F), Color(0xFFF09819)),
+            onClickView = { onOpenTab(5) },
+            onClickPdf = {
+                ReportExportUtils.exportExamsPdf(
+                    context = context,
+                    period = period,
+                    className = className,
+                    totalExams = stats.examCount,
+                    attendedCount = stats.examAttendedCount,
+                    avgScore = stats.examAvgScore,
+                    maxScore = stats.examMaxScore,
+                    minScore = stats.examMinScore,
+                    passRate = stats.examPassRate
+                )
+            },
+            onClickShare = {
+                ReportExportUtils.shareExamsReport(
+                    context = context,
+                    period = period,
+                    className = className,
+                    totalExams = stats.examCount,
+                    attendedCount = stats.examAttendedCount,
+                    avgScore = stats.examAvgScore,
+                    maxScore = stats.examMaxScore,
+                    minScore = stats.examMinScore,
+                    passRate = stats.examPassRate
+                )
+            }
+        )
+
+        // 6. تقرير القرآن والتسميع
+        ReportCenterLauncherCard(
+            title = "📖 تقرير القرآن الكريم والتسميع",
+            subtitle = "الآيات المحفوظة، جلسات التسميع، إتقان التجويد، وخطط الحفظ المكتملة",
+            badgeText = "${stats.totalMemorizedAyahs} آية",
+            icon = Icons.Default.MenuBook,
+            iconColor = Color(0xFF00BFA5),
+            gradientColors = listOf(Color(0xFF00B4DB), Color(0xFF0083B0)),
+            onClickView = { onOpenTab(6) },
+            onClickPdf = {
+                ReportExportUtils.exportQuranPdf(
+                    context = context,
+                    period = period,
+                    className = className,
+                    totalAyahs = stats.totalMemorizedAyahs,
+                    recitationsCount = stats.quranRecitationsCount,
+                    avgScore = stats.quranRecitationAvgScore,
+                    completedPlans = stats.quranCompletedPlansCount,
+                    activePlans = stats.quranActivePlansCount
+                )
+            },
+            onClickShare = {
+                ReportExportUtils.shareQuranReport(
+                    context = context,
+                    period = period,
+                    className = className,
+                    totalAyahs = stats.totalMemorizedAyahs,
+                    recitationsCount = stats.quranRecitationsCount,
+                    avgScore = stats.quranRecitationAvgScore,
+                    completedPlans = stats.quranCompletedPlansCount,
+                    activePlans = stats.quranActivePlansCount
+                )
+            }
+        )
+
+        // 7. التقرير الأكاديمي الشامل
+        ReportCenterLauncherCard(
+            title = "📊 التقرير الأكاديمي الشامل",
+            subtitle = "التقييم الوزني المتكامل المعتمد على كافة المعايير الأكاديمية",
+            badgeText = "${stats.overallAverage.toInt()}% المعدل",
+            icon = Icons.Default.Analytics,
+            iconColor = NeonCyan,

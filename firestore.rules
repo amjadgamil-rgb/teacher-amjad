@@ -1,0 +1,421 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // =============================================================
+    // Helper Functions for Authentication & Role Checking
+    // =============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isTeacher() {
+      return isAuthenticated() && (
+        request.auth.token.get('role', '') in ['teacher', 'TEACHER', 'admin', 'ADMIN'] ||
+        request.auth.token.get('email', '') == 'amjad.gamil@gmail.com' ||
+        exists(/databases/$(database)/documents/teachers/$(request.auth.uid)) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') in ['TEACHER', 'teacher', 'ADMIN', 'admin'] ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('userType', '') in ['TEACHER', 'teacher', 'ADMIN', 'admin'] ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isTeacher', false) == true))
+      );
+    }
+
+    function isTargetUser(data) {
+      return isAuthenticated() && data != null && (
+        data.get('targetUserId', '') == request.auth.uid ||
+        data.get('recipientId', '') == request.auth.uid ||
+        data.get('userId', '') == request.auth.uid ||
+        data.get('studentId', '') == request.auth.uid
+      );
+    }
+
+    function isTeacherOwner(resourceData) {
+      return isTeacher() && (
+        resourceData == null ||
+        resourceData.get('teacherId', '') == '' ||
+        resourceData.get('teacherId', '') == request.auth.uid ||
+        resourceData.get('teacherId', '') == 'amjad_teacher_default' ||
+        resourceData.get('teacherId', '') == 'teacher_rabiah_master' ||
+        resourceData.get('createdBy', '') == request.auth.uid ||
+        resourceData.get('ownerId', '') == request.auth.uid
+      );
+    }
+
+    // =============================================================
+    // 1. Users Collection
+    // =============================================================
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (isOwner(userId) || isTeacher());
+      allow create, update: if isAuthenticated() && (isOwner(userId) || isTeacher());
+      allow delete: if isTeacher();
+    }
+
+    // =============================================================
+    // 2. Teachers Collection
+    // =============================================================
+    match /teachers/{teacherId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (isOwner(teacherId) || isTeacher());
+    }
+
+    // =============================================================
+    // 3. Students Collection
+    // =============================================================
+    match /students/{studentId} {
+      allow read: if isAuthenticated() && (
+        isOwner(studentId) ||
+        isTeacher() ||
+        (resource != null && (
+          resource.data.get('uid', '') == request.auth.uid ||
+          resource.data.get('email', '') == request.auth.token.get('email', '')
+        ))
+      );
+      
+      allow create: if isAuthenticated() && (
+        isOwner(studentId) ||
+        isTeacher() ||
+        (request.resource != null && request.resource.data.get('uid', '') == request.auth.uid)
+      );
+      
+      allow update: if isAuthenticated() && (
+        isTeacher() ||
+        isOwner(studentId) ||
+        (resource != null && resource.data.get('uid', '') == request.auth.uid)
+      );
+      
+      allow delete: if isTeacher();
+    }
+
+    // =============================================================
+    // 4. Student Notes (Private Teacher Notes)
+    // =============================================================
+    match /student_notes/{noteId} {
+      allow read: if isAuthenticated() && isTeacher();
+      allow create, update: if isAuthenticated() && isTeacher();
+      allow delete: if isAuthenticated() && isTeacher();
+    }
+
+    // =============================================================
+    // 5. Classes & Classrooms
+    // =============================================================
+    match /classes/{classId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+    match /classRooms/{classId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+    match /classrooms/{classId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+
+    // =============================================================
+    // 6. Assignments Collection
+    // =============================================================
+    match /assignments/{assignmentId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('isPublished', false) == true ||
+        resource.data.get('status', '') == 'PUBLISHED'
+      );
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+
+    // =============================================================
+    // 7. Assignment Submissions Collection
+    // =============================================================
+    match /submissions/{submissionId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('studentId', '') == request.auth.uid ||
+        resource.data.get('studentId', '') == request.auth.token.get('email', '') ||
+        resource.data.get('uid', '') == request.auth.uid
+      );
+      
+      allow create, update: if isAuthenticated() && (
+        isTeacher() ||
+        request.resource.data.get('studentId', '') == request.auth.uid ||
+        request.resource.data.get('uid', '') == request.auth.uid
+      );
+      
+      allow delete: if isAuthenticated() && isTeacher();
+    }
+
+    // =============================================================
+    // 8. Exams & Quizzes
+    // =============================================================
+    match /exams/{examId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('isPublished', false) == true ||
+        resource.data.get('status', '') in ['PUBLISHED', 'ACTIVE', 'COMPLETED']
+      );
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+    match /quizzes/{examId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('isPublished', false) == true ||
+        resource.data.get('status', '') in ['PUBLISHED', 'ACTIVE', 'COMPLETED']
+      );
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+
+    // =============================================================
+    // 9. Exam Questions & Question Bank
+    // =============================================================
+    match /questions/{questionId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+    match /quiz_questions/{questionId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+    match /question_bank/{bankId} {
+      allow read, create, update, delete: if isAuthenticated() && isTeacher();
+    }
+
+    // =============================================================
+    // 10. Exam Submissions & Quiz Attempts
+    // =============================================================
+    match /examSubmissions/{submissionId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('studentId', '') == request.auth.uid ||
+        resource.data.get('studentId', '') == request.auth.token.get('email', '') ||
+        resource.data.get('uid', '') == request.auth.uid
+      );
+      allow create, update: if isAuthenticated() && (
+        isTeacher() ||
+        request.resource.data.get('studentId', '') == request.auth.uid ||
+        request.resource.data.get('uid', '') == request.auth.uid
+      );
+      allow delete: if isAuthenticated() && isTeacher();
+    }
+    match /quiz_attempts/{attemptId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('studentId', '') == request.auth.uid ||
+        resource.data.get('studentId', '') == request.auth.token.get('email', '') ||
+        resource.data.get('uid', '') == request.auth.uid
+      );
+      allow create, update: if isAuthenticated() && (
+        isTeacher() ||
+        request.resource.data.get('studentId', '') == request.auth.uid ||
+        request.resource.data.get('uid', '') == request.auth.uid
+      );
+      allow delete: if isAuthenticated() && isTeacher();
+    }
+    match /quiz_answers/{answerId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        (resource != null && resource.data.get('studentId', '') == request.auth.uid)
+      );
+      allow create, update, delete: if isAuthenticated() && (
+        isTeacher() ||
+        (request.resource != null && request.resource.data.get('studentId', '') == request.auth.uid)
+      );
+    }
+
+    // =============================================================
+    // 11. Attendance Records
+    // =============================================================
+    match /attendance/{attendanceId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('studentId', '') == request.auth.uid ||
+        resource.data.get('uid', '') == request.auth.uid
+      );
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+
+    // =============================================================
+    // 12. Quran Recitations & Memorization Plans
+    // =============================================================
+    match /quran_recitations/{recitationId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('studentId', '') == request.auth.uid ||
+        resource.data.get('uid', '') == request.auth.uid
+      );
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+    match /quranRecitations/{recitationId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('studentId', '') == request.auth.uid ||
+        resource.data.get('uid', '') == request.auth.uid
+      );
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+
+    match /quran_plans/{planId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('studentId', '') == request.auth.uid ||
+        resource.data.get('uid', '') == request.auth.uid
+      );
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+    match /quranPlans/{planId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('studentId', '') == request.auth.uid ||
+        resource.data.get('uid', '') == request.auth.uid
+      );
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+
+    // =============================================================
+    // 13. Direct Messages (Teacher & Student Conversations)
+    // =============================================================
+    match /direct_messages/{messageId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('senderId', '') == request.auth.uid ||
+        resource.data.get('recipientId', '') == request.auth.uid ||
+        resource.data.get('studentId', '') == request.auth.uid
+      );
+      
+      allow create, update: if isAuthenticated() && (
+        isTeacher() ||
+        request.resource.data.get('senderId', '') == request.auth.uid ||
+        request.resource.data.get('recipientId', '') == request.auth.uid ||
+        request.resource.data.get('studentId', '') == request.auth.uid
+      );
+      
+      allow delete: if isAuthenticated() && (
+        isTeacher() ||
+        (resource != null && resource.data.get('senderId', '') == request.auth.uid)
+      );
+    }
+
+    // =============================================================
+    // 14. Notifications Collection
+    // =============================================================
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        isTargetUser(resource.data)
+      );
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && (
+        isTeacher() ||
+        (resource != null && isTargetUser(resource.data))
+      );
+    }
+
+    match /notification_settings/{userId} {
+      allow read, write: if isAuthenticated() && (isOwner(userId) || isTeacher());
+    }
+
+    // =============================================================
+    // 15. FCM Device Tokens
+    // =============================================================
+    match /fcm_tokens/{userId} {
+      allow read, write: if isAuthenticated() && (isOwner(userId) || isTeacher());
+    }
+
+    // =============================================================
+    // 16. Announcements Collection
+    // =============================================================
+    match /announcements/{announcementId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('status', '') == 'PUBLISHED'
+      );
+      allow create, delete: if isAuthenticated() && isTeacher();
+      allow update: if isAuthenticated() && (
+        isTeacher() ||
+        (resource != null && resource.data.get('status', '') == 'PUBLISHED')
+      );
+    }
+
+    // =============================================================
+    // 17. Saved Reports
+    // =============================================================
+    match /saved_reports/{reportId} {
+      allow read, create, update, delete: if isAuthenticated() && isTeacher();
+    }
+    match /reports/{reportId} {
+      allow read, create, update, delete: if isAuthenticated() && isTeacher();
+    }
+
+    // =============================================================
+    // 18. Schedule & Daily Tasks Collection
+    // =============================================================
+    match /schedule_events/{eventId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('visibleToStudents', true) == true
+      );
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+    match /schedules/{eventId} {
+      allow read: if isAuthenticated() && (
+        isTeacher() ||
+        resource == null ||
+        resource.data.get('visibleToStudents', true) == true
+      );
+      allow create, update, delete: if isAuthenticated() && isTeacher();
+    }
+
+    // =============================================================
+    // 19. System & Institution Settings
+    // =============================================================
+    match /settings/{settingId} {
+      allow read: if isAuthenticated();
+      allow write, delete: if isAuthenticated() && isTeacher();
+    }
+
+    // =============================================================
+    // 20. Backups
+    // =============================================================
+    match /backups/{backupId} {
+      allow read: if isAuthenticated() && isTeacher() && (resource == null || resource.data.get('ownerId', '') == request.auth.uid);
+      allow create: if isAuthenticated() && isTeacher() && request.resource.data.get('ownerId', '') == request.auth.uid;
+      allow delete: if isAuthenticated() && isTeacher() && (resource == null || resource.data.get('ownerId', '') == request.auth.uid);
+      allow update: if false;
+    }
+
+    // =============================================================
+    // 21. Audit Logs
+    // =============================================================
+    match /audit_logs/{logId} {
+      allow read: if isAuthenticated() && isTeacher();
+      allow create: if isAuthenticated();
+      allow delete, update: if false;
+    }
+
+    // =============================================================
+    // 22. Student Certificates & Honors
+    // =============================================================
+    match /student_certificates/{certificateId} {
+      allow read: if isAuthenticated();
+      allow write, delete: if isAuthenticated() && isTeacher();
+    }
+  }
+}

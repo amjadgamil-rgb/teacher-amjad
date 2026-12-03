@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">تطبيق الأستاذ أمجد</string>
+    <string name="default_web_client_id" translatable="false">933920351177-n9r7iki57fdh2ngml2jalertq6rhs9ld.apps.googleusercontent.com</string>
+    <string name="google_web_client_id" translatable="false">933920351177-n9r7iki57fdh2ngml2jalertq6rhs9ld.apps.googleusercontent.com</string>
+
+    <!-- Notification Channels (إشعارات وقنوات النظام) -->
+    <string name="channel_alerts_name">تنبيهات وإشعارات الأستاذ أمجد</string>
+    <string name="channel_alerts_desc">إشعارات عامة وتنبيهات الحضور والإعلانات الفورية العاجلة</string>
+    <string name="channel_exams_name">اختبارات وجلسات التقييم والتسميع</string>
+    <string name="channel_exams_desc">إشعارات الاختبارات، جلسات التسميع الشفهي والنتائج والتقييمات الفورية</string>
+    <string name="channel_assignments_name">الواجبات والمهام المدرسية والقرآنية</string>
+    <string name="channel_assignments_desc">إشعارات الواجبات الجديدة، تذكيرات التسليم والمهام المعينة</string>
+    <string name="channel_reminders_name">تذكيرات الحصص والمراجعة</string>
+    <string name="channel_reminders_desc">تذكيرات المواعيد والدروس والمراجعة الدورية</string>
+</resources>

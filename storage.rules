@@ -1,0 +1,76 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // =============================================================
+    // Helper Functions for Storage Security
+    // =============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isTeacher() {
+      return isAuthenticated() && (
+        request.auth.token.role in ['teacher', 'TEACHER', 'admin', 'ADMIN'] ||
+        (request.auth.token.name != null && request.auth.token.name.matches('TEACHER:.*')) ||
+        (request.auth.token.displayName != null && request.auth.token.displayName.matches('TEACHER:.*'))
+      );
+    }
+
+    function isValidFileSize() {
+      return request.resource.size < 15 * 1024 * 1024; // Max 15MB
+    }
+
+    function isValidDocOrImageType() {
+      return request.resource.contentType.matches('image/.*') ||
+             request.resource.contentType == 'application/pdf' ||
+             request.resource.contentType == 'application/msword' ||
+             request.resource.contentType == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+             request.resource.contentType.matches('audio/.*');
+    }
+
+    // =============================================================
+    // 1. User Avatars & Profile Pictures (Images Only, Max 5MB)
+    // =============================================================
+    match /avatars/{userId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId) && 
+        request.resource.size < 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
+    // =============================================================
+    // 2. Assignment Files & Teacher Attachments
+    // =============================================================
+    match /assignments/{assignmentId}/{allPaths=**} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (isTeacher() || isOwner(assignmentId)) && 
+        isValidFileSize() && 
+        isValidDocOrImageType();
+    }
+
+    // =============================================================
+    // 3. Student Submissions (Homework, Quizzes & Recitations)
+    // =============================================================
+    match /submissions/{studentId}/{allPaths=**} {
+      allow read: if isAuthenticated() && (isOwner(studentId) || isTeacher());
+      allow write: if isAuthenticated() && (isOwner(studentId) || isTeacher()) && 
+        isValidFileSize() && 
+        isValidDocOrImageType();
+    }
+
+    // =============================================================
+    // 4. General Educational Uploads & Media
+    // =============================================================
+    match /uploads/{userId}/{allPaths=**} {
+      allow read: if isAuthenticated() && (isOwner(userId) || isTeacher());
+      allow write: if isAuthenticated() && (isOwner(userId) || isTeacher()) && 
+        isValidFileSize() && 
+        isValidDocOrImageType();
+    }
+  }
+}
